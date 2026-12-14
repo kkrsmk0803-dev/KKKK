@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>선택과목 엑셀 취합 프로그램</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto Sans KR', sans-serif; background-color: #f8fafc; }
+        .fade-in { animation: fadeIn 0.4s ease-out forwards; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="text-gray-800 antialiased p-6 md:p-12">
+    <div class="max-w-5xl mx-auto space-y-8">
+        <!-- Header -->
+        <div class="bg-white rounded-2xl shadow-sm p-8 text-center border border-gray-100 fade-in">
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-blue-50 mb-4">
+                <svg class="w-8 h-8 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+            </div>
+            <h1 class="text-3xl font-bold text-gray-800 mb-3 tracking-tight">선택강좌 엑셀 취합 시스템</h1>
+            <p class="text-gray-500">여러 반의 학생 엑셀 파일을 업로드하여 하나의 파일로 취합하고 과목별/반별로 편리하게 조회하세요.</p>
+        </div>
+
+        <!-- Upload Section -->
+        <div class="bg-white rounded-2xl shadow-sm p-8 fade-in flex flex-col items-center justify-center border-2 border-dashed border-blue-200 hover:border-blue-400 transition-all bg-blue-50/20 group">
+            <input type="file" id="fileInput" multiple accept=".xlsx, .xls" class="hidden" />
+            <label for="fileInput" class="cursor-pointer flex flex-col items-center w-full py-10">
+                <svg class="w-12 h-12 text-blue-400 mb-4 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+                <span class="text-lg font-semibold text-blue-700">엑셀 파일 업로드 <span class="text-sm font-normal text-gray-500 ml-2">(여러 파일 선택 가능)</span></span>
+                <span class="text-sm text-gray-400 mt-3 font-medium bg-white px-4 py-1.5 rounded-full shadow-sm border border-gray-100">데이터 양식 : A열 학번 | B열 이름 | C열 선택과목 (시트명: 선택강좌)</span>
+            </label>
+            <div id="fileList" class="mt-2 text-sm text-blue-600 font-medium h-6"></div>
+        </div>
+
+        <!-- Dashboard Section (Hidden initially) -->
+        <div id="dashboard" class="hidden space-y-6 fade-in">
+            <!-- Controls -->
+            <div class="bg-white rounded-2xl shadow-sm p-6 border border-gray-100 flex flex-col md:flex-row items-center justify-between gap-4">
+                <div class="flex items-center space-x-2">
+                    <span class="px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm font-bold shadow-sm">조회 인원</span>
+                    <span class="text-xl font-bold text-gray-800"><span id="totalCount" class="text-blue-600 text-2xl">0</span> 명</span>
+                </div>
+                
+                <div class="flex flex-col md:flex-row items-center space-y-3 md:space-y-0 md:space-x-3 w-full md:w-auto">
+                    <!-- Class Filter -->
+                    <div class="relative w-full md:w-40">
+                        <select id="classSelect" class="appearance-none bg-gray-50 border border-gray-200 text-gray-800 text-sm font-medium rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 block w-full p-3 pr-10 outline-none shadow-sm cursor-pointer transition-all">
+                            <option value="ALL">전체 반 보기</option>
+                        </select>
+                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-gray-500">
+                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                        </div>
+                    </div>
+                    
+                    <!-- Subject Filter -->
+                    <div class="relative w-full md:w-56">
+                        <select id="subjectSelect" class="appearance-none bg-gray-50 border border-gray-200 text-gray-800 text-sm font-medium rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 block w-full p-3 pr-10 outline-none shadow-sm cursor-pointer transition-all">
+                            <option value="ALL">전체 과목 보기</option>
+                        </select>
+                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-gray-500">
+                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                        </div>
+                    </div>
+                    
+                    <!-- Download Button -->
+                    <button id="downloadBtn" class="w-full md:w-auto whitespace-nowrap bg-gray-800 hover:bg-gray-900 text-white font-semibold py-3 px-6 rounded-xl transition-all shadow-md hover:shadow-lg flex items-center justify-center transform hover:-translate-y-0.5">
+                        <svg class="w-5 h-5 mr-2 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                        조회결과 다운로드
+                    </button>
+                </div>
+            </div>
+
+            <!-- Data Table -->
+            <div class="bg-white rounded-2xl shadow-sm overflow-hidden border border-gray-100">
+                <div class="overflow-x-auto max-h-[600px] overflow-y-auto">
+                    <table class="w-full text-sm text-left text-gray-600 relative">
+                        <thead class="text-sm text-gray-700 bg-gray-50/80 sticky top-0 backdrop-blur-sm shadow-sm z-10">
+                            <tr>
+                                <th scope="col" class="px-6 py-4 font-bold tracking-wider">학번</th>
+                                <th scope="col" class="px-6 py-4 font-bold tracking-wider text-center">반</th>
+                                <th scope="col" class="px-6 py-4 font-bold tracking-wider">이름</th>
+                                <th scope="col" class="px-6 py-4 font-bold tracking-wider">선택과목</th>
+                                <th scope="col" class="px-6 py-4 font-bold tracking-wider text-gray-400">출처 파일</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody" class="divide-y divide-gray-100">
+                            <!-- Rows go here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let globalData = [];
+        let currentViewData = [];
+        let subjects = new Set();
+        let classes = new Set();
+
+        document.getElementById('fileInput').addEventListener('change', handleFileSelect);
+        document.getElementById('subjectSelect').addEventListener('change', renderTable);
+        document.getElementById('classSelect').addEventListener('change', renderTable);
+        document.getElementById('downloadBtn').addEventListener('click', downloadExcel);
+
+        async function handleFileSelect(event) {
+            const files = event.target.files;
+            if (!files.length) return;
+
+            document.getElementById('fileList').textContent = `✅ ${files.length}개의 파일이 성공적으로 로드되었습니다.`;
+            globalData = [];
+            subjects.clear();
+            classes.clear();
+
+            for (let i = 0; i < files.length; i++) {
+                await processFile(files[i]);
+            }
+
+            // 학번순 정렬
+            globalData.sort((a, b) => a.학번 - b.학번);
+            updateDashboard();
+        }
+
+        function processFile(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, {type: 'array'});
+                    
+                    let sheetName = workbook.SheetNames.includes("선택강좌") ? "선택강좌" : workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[sheetName];
+                    
+                    const rows = XLSX.utils.sheet_to_json(worksheet, {header: 1});
+                    
+                    rows.forEach((row, index) => {
+                        if (!row || row.length === 0) return;
+                        
+                        const id = row[0];
+                        const name = row[1];
+                        const subject = row[2];
+
+                        // Skip header
+                        if (index === 0 && (isNaN(Number(id)) || String(id).includes("학번"))) return;
+                        if (!id || !name) return; 
+                        
+                        // 5자리 학번 (학년*10000 + 반*100 + 번호)에서 '반' 추출
+                        // ex) 10315 -> 10315 % 10000 = 0315 -> 315 / 100 -> 3.15 -> 3반
+                        const classNum = Math.floor((Number(id) % 10000) / 100);
+
+                        globalData.push({
+                            '학번': id,
+                            '반': isNaN(classNum) ? '-' : classNum,
+                            '이름': name,
+                            '선택과목': subject || '미선택',
+                            '출처파일': file.name
+                        });
+                        
+                        if (subject) subjects.add(subject);
+                        if (!isNaN(classNum) && classNum > 0) classes.add(classNum);
+                    });
+                    resolve();
+                };
+                reader.readAsArrayBuffer(file);
+            });
+        }
+
+        function updateDashboard() {
+            document.getElementById('dashboard').classList.remove('hidden');
+            
+            // 반 셀렉트 박스 세팅
+            const classSelect = document.getElementById('classSelect');
+            classSelect.innerHTML = '<option value="ALL">전체 반 보기</option>';
+            const sortedClasses = Array.from(classes).sort((a, b) => a - b);
+            sortedClasses.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c;
+                opt.textContent = c + '반';
+                classSelect.appendChild(opt);
+            });
+
+            // 과목 셀렉트 박스 세팅
+            const subjectSelect = document.getElementById('subjectSelect');
+            subjectSelect.innerHTML = '<option value="ALL">전체 과목 보기</option>';
+            const sortedSubjects = Array.from(subjects).sort();
+            sortedSubjects.forEach(sub => {
+                const opt = document.createElement('option');
+                opt.value = sub;
+                opt.textContent = sub;
+                subjectSelect.appendChild(opt);
+            });
+            
+            renderTable();
+        }
+
+        function renderTable() {
+            const selectedClass = document.getElementById('classSelect').value;
+            const selectedSubject = document.getElementById('subjectSelect').value;
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+            
+            currentViewData = globalData;
+            
+            // 반 필터링
+            if (selectedClass !== 'ALL') {
+                currentViewData = currentViewData.filter(d => String(d.반) === String(selectedClass));
+            }
+            
+            // 과목 필터링
+            if (selectedSubject !== 'ALL') {
+                currentViewData = currentViewData.filter(d => d.선택과목 === selectedSubject);
+            }
+            
+            document.getElementById('totalCount').textContent = currentViewData.length;
+                
+            currentViewData.forEach(row => {
+                const tr = document.createElement('tr');
+                tr.className = 'bg-white hover:bg-blue-50/50 transition-colors group';
+                tr.innerHTML = `
+                    <td class="px-6 py-4 font-semibold text-gray-800">${row.학번}</td>
+                    <td class="px-6 py-4 font-medium text-gray-600 text-center">${row.반 !== '-' ? row.반 + '반' : '-'}</td>
+                    <td class="px-6 py-4 font-medium text-gray-700">${row.이름}</td>
+                    <td class="px-6 py-4">
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-100 text-blue-700 shadow-sm border border-blue-200">
+                            ${row.선택과목}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 text-gray-400 text-xs group-hover:text-gray-500">${row.출처파일}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function downloadExcel() {
+            if (currentViewData.length === 0) {
+                alert("취합/조회할 데이터가 없습니다.");
+                return;
+            }
+
+            // 현재 화면에 필터링된 데이터만 엑셀로 내보내기
+            const exportData = currentViewData.map(d => ({
+                '학번': d.학번,
+                '반': d.반 !== '-' ? d.반 + '반' : '-',
+                '이름': d.이름,
+                '선택과목': d.선택과목
+            }));
+
+            const ws = XLSX.utils.json_to_sheet(exportData);
+            
+            const wscols = [
+                {wch: 12}, // 학번
+                {wch: 10}, // 반
+                {wch: 15}, // 이름
+                {wch: 30}  // 선택과목
+            ];
+            ws['!cols'] = wscols;
+
+            const wb = XLSX.utils.book_new();
+            
+            // 파일명 설정 (필터 적용 상태에 따라 변경)
+            const classFilter = document.getElementById('classSelect').value;
+            const subjectFilter = document.getElementById('subjectSelect').value;
+            let fileName = "선택강좌_조회결과.xlsx";
+            
+            if (classFilter !== 'ALL' || subjectFilter !== 'ALL') {
+                const cName = classFilter !== 'ALL' ? classFilter + '반' : '전체반';
+                const sName = subjectFilter !== 'ALL' ? subjectFilter : '전체과목';
+                fileName = `선택강좌_${cName}_${sName}.xlsx`;
+            }
+
+            XLSX.utils.book_append_sheet(wb, ws, "취합결과");
+            XLSX.writeFile(wb, fileName);
+        }
+    </script>
+</body>
+</html>
